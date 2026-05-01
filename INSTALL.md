@@ -35,6 +35,22 @@ Your existing `settings.json` is **preserved** — the installer `jq`-merges onl
 curl -fsSL https://raw.githubusercontent.com/AZIO-126/hermes-claude/main/install.sh | bash -s -- --no-evolution
 ```
 
+### Skip MemPalace (vector memory)
+
+By default the installer also `pip install mempalace` (the third memory layer — vector / semantic) and registers the MCP server in `~/.claude.json`. To skip:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/AZIO-126/hermes-claude/main/install.sh | bash -s -- --no-mempalace
+```
+
+### Skip CLAUDE.md memory rules injection
+
+By default the installer appends a `## Hermes auto-memory rules` block to `~/.claude/CLAUDE.md` (with sentinel markers, idempotent on re-run). This is what tells Claude *when* to save memory, not just *how*. To skip:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/AZIO-126/hermes-claude/main/install.sh | bash -s -- --no-claude-md
+```
+
 ### Enable `auto-approve` (bypass tool permission prompts — use with caution)
 
 ```bash

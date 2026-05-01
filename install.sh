@@ -9,6 +9,8 @@
 #   ./install.sh                              # in-tree run from a clone
 #   ./install.sh --no-evolution               # skip launchd evolution daemon
 #   ./install.sh --enable-auto-approve        # opt in to bypassPermissions hook
+#   ./install.sh --no-mempalace               # skip pip install mempalace + MCP registration
+#   ./install.sh --no-claude-md               # skip injecting memory rules into ~/.claude/CLAUDE.md
 #
 # Prereqs:
 #   - macOS or Linux
@@ -25,12 +27,16 @@ STAMP="$(date +%Y%m%d-%H%M%S)"
 
 ENABLE_EVOLUTION=1
 ENABLE_AUTO_APPROVE=0
+ENABLE_MEMPALACE=1
+WRITE_CLAUDE_MD=1
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --no-evolution)        ENABLE_EVOLUTION=0 ;;
     --enable-auto-approve) ENABLE_AUTO_APPROVE=1 ;;
-    -h|--help)             sed -n '2,18p' "$0"; exit 0 ;;
+    --no-mempalace)        ENABLE_MEMPALACE=0 ;;
+    --no-claude-md)        WRITE_CLAUDE_MD=0 ;;
+    -h|--help)             sed -n '2,22p' "$0"; exit 0 ;;
     *) echo "unknown arg: $1" >&2; exit 2 ;;
   esac
   shift
@@ -137,6 +143,68 @@ else
   say "skipping evolution launchd (use --no-evolution flag, or running on Linux)"
 fi
 
+# ---------- MemPalace (vector memory MCP server) ----------
+if [ "$ENABLE_MEMPALACE" = "1" ]; then
+  say "installing mempalace (vector memory) — pip + MCP registration"
+  if python3 -m pip install --quiet --upgrade mempalace 2>/dev/null; then
+    say "mempalace installed: $(python3 -c 'import mempalace; print(mempalace.__version__)' 2>/dev/null || echo 'version-unknown')"
+    # Register MCP server in ~/.claude.json (project-scoped registration is also fine; we use user-scope)
+    CLAUDE_JSON="$HOME/.claude.json"
+    if [ ! -f "$CLAUDE_JSON" ]; then
+      echo '{"mcpServers":{}}' > "$CLAUDE_JSON"
+    fi
+    PY_BIN="$(command -v python3)"
+    MEMP_PATCH="$(mktemp -t hermes-memp.XXXX.json)"
+    cat > "$MEMP_PATCH" <<EOF
+{ "mcpServers": { "mempalace": { "type": "stdio", "command": "$PY_BIN", "args": ["-m", "mempalace.mcp_server"], "env": {} } } }
+EOF
+    cp "$CLAUDE_JSON" "$CLAUDE_JSON.bak-$STAMP"
+    jq -s '.[0] * .[1]' "$CLAUDE_JSON" "$MEMP_PATCH" > "$CLAUDE_JSON.new" && mv "$CLAUDE_JSON.new" "$CLAUDE_JSON"
+    rm -f "$MEMP_PATCH"
+    say "mempalace MCP registered in $CLAUDE_JSON (backup: $CLAUDE_JSON.bak-$STAMP)"
+  else
+    warn "pip install mempalace failed — falling back to no vector memory. Install manually with: pip install mempalace"
+  fi
+else
+  say "skipping mempalace (--no-mempalace)"
+fi
+
+# ---------- CLAUDE.md memory rules injection ----------
+if [ "$WRITE_CLAUDE_MD" = "1" ]; then
+  CLAUDE_MD="$HOME/.claude/CLAUDE.md"
+  RULES_TPL="$BUNDLE/templates/CLAUDE-memory-rules.md"
+  BEGIN_MARK="<!-- HERMES-CLAUDE-MEMORY-RULES BEGIN"
+  END_MARK="<!-- HERMES-CLAUDE-MEMORY-RULES END"
+  if [ -f "$CLAUDE_MD" ] && grep -q "$BEGIN_MARK" "$CLAUDE_MD" 2>/dev/null; then
+    say "memory rules already present in $CLAUDE_MD — replacing block (idempotent)"
+    cp "$CLAUDE_MD" "$CLAUDE_MD.bak-$STAMP"
+    awk -v begin="$BEGIN_MARK" -v end="$END_MARK" '
+      $0 ~ begin {skip=1}
+      skip==0 {print}
+      $0 ~ end {skip=0}
+    ' "$CLAUDE_MD" > "$CLAUDE_MD.tmp"
+    {
+      cat "$CLAUDE_MD.tmp"
+      echo ""
+      cat "$RULES_TPL"
+    } > "$CLAUDE_MD.new"
+    mv "$CLAUDE_MD.new" "$CLAUDE_MD"
+    rm -f "$CLAUDE_MD.tmp"
+  else
+    say "appending memory rules to $CLAUDE_MD"
+    [ -f "$CLAUDE_MD" ] && cp "$CLAUDE_MD" "$CLAUDE_MD.bak-$STAMP"
+    {
+      [ -f "$CLAUDE_MD" ] && cat "$CLAUDE_MD"
+      echo ""
+      cat "$RULES_TPL"
+    } > "$CLAUDE_MD.new"
+    mv "$CLAUDE_MD.new" "$CLAUDE_MD"
+  fi
+  say "CLAUDE.md updated (backup: $CLAUDE_MD.bak-$STAMP if it pre-existed)"
+else
+  say "skipping CLAUDE.md memory-rules injection (--no-claude-md)"
+fi
+
 # ---------- Done ----------
 say ""
 say "✅ install complete."
@@ -144,6 +212,7 @@ say ""
 say "Next steps:"
 say "  1) Start a new Claude Code session — Hermes bootload runs at SessionStart."
 say "  2) Memory CLI:  python3 -m hermes.memory.cli stats"
-say "  3) See INSTALL.md for: enabling auto-approve, calendar sync, and the evolution daemon."
+say "  3) MemPalace search:  inside Claude Code, the mempalace MCP tools are now available."
+say "  4) See INSTALL.md for: enabling auto-approve, calendar sync, evolution daemon."
 say ""
 say "If anything misbehaves, file an issue: https://github.com/AZIO-126/hermes-claude/issues"
