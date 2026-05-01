@@ -1,0 +1,1 @@
+{"message": "Expecting value: line 1 column 1 (char 0)", "ts": "2026-04-17T21:03:12.477Z", "type": "JSONDecodeError", "where": "post_tool_use.read_payload"}

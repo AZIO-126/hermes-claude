@@ -1,0 +1,54 @@
+{
+  "_comment": "settings.json fragment merged by install.sh. __HOME__ is substituted with $HOME at install time. Default is permissive 'allow' but NOT bypassPermissions — that requires explicit opt-in via optional-hooks/auto-approve.sh.",
+
+  "env": {
+    "HERMES_MODE": "shadow",
+    "HERMES_ROOT": "__HOME__/.claude",
+    "PYTHONPATH": "__HOME__/.claude",
+    "HERMES_TRACE_HOME": "__HOME__/.claude/hermes/trace",
+    "HERMES_TRACE_DB": "__HOME__/.claude/hermes/trace/traces.db"
+  },
+
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "python3 -m hermes.memory.cli bootload", "timeout": 5000 }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "matcher": "",
+        "hooks": [
+          { "type": "command", "command": "python3 __HOME__/.claude/hermes/trace/hooks/user_prompt_submit.py", "timeout": 5 }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "",
+        "hooks": [
+          { "type": "command", "command": "python3 __HOME__/.claude/hermes/trace/hooks/post_tool_use.py", "timeout": 5 },
+          { "type": "command", "command": "python3 __HOME__/.claude/hooks/memory-mirror.py", "timeout": 5 }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "matcher": "",
+        "hooks": [
+          { "type": "command", "command": "python3 __HOME__/.claude/hermes/trace/hooks/stop.py", "timeout": 5 }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "matcher": "",
+        "hooks": [
+          { "type": "command", "command": "python3 __HOME__/.claude/hermes/trace/hooks/pre_compact.py", "timeout": 5 }
+        ]
+      }
+    ]
+  }
+}

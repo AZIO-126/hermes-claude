@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+*.egg-info/
+
+# Hermes runtime state — should never be committed
+hermes/memory.db
+hermes/memory.db-*
+hermes/memory.db.lock
+hermes/trace/jsonl/
+hermes/trace/nudges/
+hermes/trace/traces.db
+hermes/trace/traces.db-*
+hermes/evolution/proposals/
+hermes/evolution/data/
+hermes/sandbox/outputs/
+
+# OS
+.DS_Store
+*.swp
+
+# Editor
+.vscode/
+.idea/
